@@ -30,7 +30,15 @@ android {
             release {
                 storeFile file(releaseKey)
                 storePassword System.getenv('VERSE_RELEASE_PASSWORD')
-                keyAlias 'verse-memory'
+                            def keyStore = java.security.KeyStore.getInstance('PKCS12')
+             file(releaseKey).withInputStream {
+                 keyStore.load(it, System.getenv('VERSE_RELEASE_PASSWORD').toCharArray())
+             }
+             def aliases = java.util.Collections.list(keyStore.aliases()).findAll { keyStore.isKeyEntry(it) }
+             if (aliases.size() != 1) {
+                 throw new GradleException('배포용 키 파일에는 서명 키가 하나 있어야 합니다.')
+             }
+             keyAlias = aliases.first()
                 keyPassword System.getenv('VERSE_RELEASE_PASSWORD')
             }
         }
