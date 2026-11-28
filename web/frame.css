@@ -1,0 +1,46 @@
+html {
+    color-scheme: light;
+}
+body {
+    --frame-top: max(56px, 11dvh);
+    --frame-bottom: max(36px, 7dvh);
+    --frame-side: clamp(24px, 10vw, 58px);
+    padding: var(--frame-top) var(--frame-side) calc(var(--frame-bottom) + 80px);
+}
+.frame {
+    top: env(safe-area-inset-top, 0px);
+    bottom: env(safe-area-inset-bottom, 0px);
+}
+nav {
+    width: calc(min(100vw, 560px) - 2 * var(--frame-side));
+    bottom: calc(var(--frame-bottom) + env(safe-area-inset-bottom, 0px));
+    border-radius: 24px;
+    box-shadow: 0 4px 18px rgb(40 35 30 / 8%);
+}
+button, input {
+    min-height: 44px;
+}
+button.h {
+    height: 44px;
+    min-width: 44px;
+}
+.btns, .chips {
+    flex-wrap: wrap;
+}
+.btns .btn {
+    white-space: nowrap;
+}
+.verse {
+    overflow-wrap: anywhere;
+}
+.toast {
+    bottom: calc(var(--frame-bottom) + 58px);
+    width: max-content;
+    max-width: 85vw;
+}
+@media (max-height: 420px) {
+    body {
+        --frame-top: 32px;
+        --frame-bottom: 20px;
+    }
+}

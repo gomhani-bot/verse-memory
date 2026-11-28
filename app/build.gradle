@@ -1,0 +1,30 @@
+plugins {
+    id 'com.android.application' version '8.7.3'
+}
+
+android {
+    namespace 'kr.versememory.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'kr.versememory.app'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0'
+    }
+
+    sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/verse-assets'))
+}
+
+def prepareWeb = tasks.register('prepareWeb', Exec) {
+    def output = layout.buildDirectory.dir('generated/verse-assets')
+    inputs.files(rootProject.file('verse-memory.html'), rootProject.file('13620.jpg'),
+        rootProject.file('verses.json'), rootProject.fileTree('web'))
+    inputs.property('repository', providers.environmentVariable('GITHUB_REPOSITORY').orElse(''))
+    inputs.property('branch', providers.environmentVariable('VERSE_BRANCH').orElse(''))
+    outputs.dir(output)
+    workingDir rootProject.projectDir
+    commandLine 'python3', 'web/prepare.py', output.get().asFile
+}
+tasks.named('preBuild').configure { dependsOn(prepareWeb) }
