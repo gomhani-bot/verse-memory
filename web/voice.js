@@ -78,6 +78,7 @@ window.receiveVerseSpeech = function (transcript, error) {
         return;
     }
     const {pct, colored, missing} = gradeSpeech(reference, transcript);
+    recordScore(pct);
     result.innerHTML = `<section class="card"><div class="score">${pct}점</div><strong>${pct >= 80 ? "통과" : "다시 도전"}</strong>
         <div class="meta">인식한 문장</div><div class="verse">${colored}</div>
         ${missing ? `<div class="meta">빠진 글자</div><div class="no">${esc(missing)}</div>` : ""}
@@ -87,7 +88,7 @@ window.receiveVerseSpeech = function (transcript, error) {
 
 document.addEventListener("click", event => {
     const button = event.target.closest("button");
-    if (!button || button.disabled) return;
+    if (!button || button.disabled || button.closest(".armor-reveal")) return;
     playSound(button.matches("[data-edit]") || button.textContent.trim() === "본문 입력" ? 2 : 5);
     if (!button.matches("[data-read-verse], [data-speak-verse]")) return;
     const reference = ($("#txt")?.value ?? S.verses.find(verse => verse.id === S.cur)?.text ?? "").trim();

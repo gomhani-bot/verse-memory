@@ -50,3 +50,37 @@ button.h {
 .voice-result { white-space: pre-wrap; overflow-wrap: anywhere; }
 .voice-result .ok { color: #235e37; }
 .voice-result .no { color: #a72622; }
+
+.record-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; text-align: center; margin: 10px 0; }
+.record-day { min-width: 0; padding: 2px 0; background: var(--bg); border-radius: 6px; font-size: 11px; }
+.record-day strong { display: block; font-size: 12px; }
+.record-day[aria-current="date"] { outline: 1px solid var(--ink); }
+.record-month .btn { padding: 4px; min-width: 44px; }
+.record-month .btn:disabled { opacity: .45; }
+.armor-grid { padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; text-align: center; }
+.armor-grid li { display: grid; justify-items: center; font-size: 13px; }
+.armor-art { width: min(100%, 86px); aspect-ratio: 1; object-fit: contain; }
+.armor-art.locked { opacity: .48; filter: grayscale(1); }
+
+.armor-description { margin: 4px 0 0; text-align: left; }
+.armor-reveal {
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    width: min(88vw, 360px);
+    max-height: 90dvh;
+    padding: 18px;
+    text-align: center;
+}
+.armor-reveal::backdrop { background: rgb(31 30 26 / 55%); }
+.armor-reveal img { width: min(55vw, 180px); aspect-ratio: 1; object-fit: contain; }
+.armor-reveal h2 { margin: 4px 0; }
+@media (prefers-reduced-motion: no-preference) {
+    .armor-reveal[open] img { animation: armor-arrive 460ms ease-out both; }
+    @keyframes armor-arrive {
+        from { transform: scale(.64); opacity: 0; }
+        70% { transform: scale(1.08); opacity: 1; }
+        to { transform: scale(1); }
+    }
+}

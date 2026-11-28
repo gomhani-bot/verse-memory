@@ -55,3 +55,19 @@ APK는 개인 설치 테스트용입니다. 재빌드 시 GitHub Actions 캐시�
 
 - [eBible.org 번역본 이용 안내](https://ebible.org/kor/copyright.htm)
 - [공식 USFM 데이터](https://ebible.org/Scriptures/kor_usfm.zip)
+
+## 다른 사람에게 APK 공유하기
+
+지금 설정은 갤럭시에 직접 설치하는 배포용 APK를 만드는 방식입니다. 배포용 키는 처음에 한 번 만들고 이후 빌드에서 같은 키를 사용합니다.
+
+1. 개인으로 보관할 PKCS#12 키를 만듭니다. Java의 `keytool`을 사용하는 경우 아래 명령을 실행하고 새 비밀번호를 입력합니다. 비밀번호와 파일은 별도로 안전하게 보관합니다.
+
+   ```sh
+   keytool -genkeypair -storetype PKCS12 -keystore verse-release.p12 -alias verse-memory -keyalg RSA -keysize 2048 -validity 10000
+   ```
+
+2. GitHub의 **Settings → Secrets and variables → Actions → New repository secret**에서 키 파일을 base64로 변환한 문자열을 `VERSE_RELEASE_KEY_BASE64`, 키 비밀번호를 `VERSE_RELEASE_PASSWORD`에 등록합니다. 키 파일과 비밀번호는 저장소 파일로 올리지 않습니다.
+3. **Actions → 갤럭시 APK 빌드 → Run workflow**에서 **배포용 APK 만들기**를 선택해 실행합니다.
+4. 성공한 실행의 **Artifacts → verse-memory-release**를 다운로드합니다. ZIP 안의 `verse-memory-release.apk`가 설치 파일입니다.
+
+배포용 APK의 서명은 기존 테스트 APK와 다릅니다. 이미 테스트 버전을 설치했다면 첫 배포용 설치 전에 테스트 앱에서 필요한 내용을 별도로 보관하세요. 모든 후속 배포 버전은 처음 등록한 키로 서명합니다.

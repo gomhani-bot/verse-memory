@@ -79,8 +79,14 @@ public class MainActivity extends Activity {
                     case ORIGIN + "/enhance.js": asset = "enhance.js"; mime = "text/javascript"; break;
                     case ORIGIN + "/frame.jpg": asset = "frame.jpg"; mime = "image/jpeg"; break;
                     case ORIGIN + "/voice.js": asset = "voice.js"; mime = "text/javascript"; break;
+                    case ORIGIN + "/records.js": asset = "records.js"; mime = "text/javascript"; break;
                     default:
-                        if (url.matches(ORIGIN.replace(".", "\\.") + "/audio/[1-5]\\.mp3")) {
+                        if (url.matches(ORIGIN.replace(".", "\\.") + "/armor/[1-6]\\.png")) {
+                            asset = request.getUrl().getPath().substring(1);
+                            mime = "image/png";
+                            break;
+                        }
+                        if (url.matches(ORIGIN.replace(".", "\\.") + "/audio/[1-6]\\.mp3")) {
                             asset = request.getUrl().getPath().substring(1);
                             mime = "audio/mpeg";
                             break;

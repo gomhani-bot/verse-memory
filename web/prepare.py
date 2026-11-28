@@ -24,6 +24,9 @@ elif (out / "frame.jpg").exists():
 
 html = re.sub(r'<link\b[^>]*fonts\.googleapis\.com[^>]*>', "", html)
 changes = {
+    '<button data-t="add">추가</button>': '<button data-t="add">추가</button><button data-t="records">점수</button>',
+    'else a.innerHTML=viewStudy();': 'else if(S.tab==="records")a.innerHTML=viewRecords();\n else a.innerHTML=viewStudy();',
+
     '<label for="txt">본문</label>': '<label for="topic">주제</label><input id="topic" value="${v?esc(v.topic || ""):""}"><label for="txt">본문</label>',
     'const ref=$("#ref").value.trim(),text=$("#txt").value.trim();':
         'const ref=$("#ref").value.trim(),text=$("#txt").value.trim(),topic=$("#topic").value.trim();',
@@ -54,9 +57,12 @@ css = Path("web/frame.css").read_text(encoding="utf-8")
 html = html.replace("</head>", f"<style>\n{css}\n</style>\n</head>", 1)
 catalog = json.loads(Path("verses.json").read_text(encoding="utf-8"))
 config = json.dumps({"remote": remote, "catalog": catalog, "dailyText": json.loads(Path("web/daily-text.json").read_text(encoding="utf-8"))}, ensure_ascii=False).replace("<", r"\u003c")
-html = html.replace("</body>", f'<script id="verse-config" type="application/json">{config}</script>\n<script src="enhance.js"></script><script src="voice.js"></script>\n</body>', 1)
+html = html.replace("</body>", f'<script id="verse-config" type="application/json">{config}</script>\n<script src="enhance.js"></script><script src="voice.js"></script><script src="records.js"></script>\n</body>', 1)
 (out / "index.html").write_text(html, encoding="utf-8")
 shutil.copyfile("web/enhance.js", out / "enhance.js")
 
 shutil.copyfile("web/voice.js", out / "voice.js")
 shutil.copytree("web/audio", out / "audio", dirs_exist_ok=True)
+
+shutil.copyfile("web/records.js", out / "records.js")
+shutil.copytree("web/armor", out / "armor", dirs_exist_ok=True)
