@@ -48,10 +48,15 @@ for old, new in changes.items():
         sys.exit(f"원본 HTML과 다른 부분을 발견했습니다: {old}")
     html = html.replace(old, new, 1)
 
+csp = """<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://raw.githubusercontent.com; frame-src 'none'; object-src 'none'">"""
+html = html.replace("<head>", "<head>\n" + csp, 1)
 css = Path("web/frame.css").read_text(encoding="utf-8")
 html = html.replace("</head>", f"<style>\n{css}\n</style>\n</head>", 1)
 catalog = json.loads(Path("verses.json").read_text(encoding="utf-8"))
-config = json.dumps({"remote": remote, "catalog": catalog}, ensure_ascii=False).replace("<", r"\u003c")
-html = html.replace("</body>", f'<script id="verse-config" type="application/json">{config}</script>\n<script src="enhance.js"></script>\n</body>', 1)
+config = json.dumps({"remote": remote, "catalog": catalog, "dailyText": json.loads(Path("web/daily-text.json").read_text(encoding="utf-8"))}, ensure_ascii=False).replace("<", r"\u003c")
+html = html.replace("</body>", f'<script id="verse-config" type="application/json">{config}</script>\n<script src="enhance.js"></script><script src="voice.js"></script>\n</body>', 1)
 (out / "index.html").write_text(html, encoding="utf-8")
 shutil.copyfile("web/enhance.js", out / "enhance.js")
+
+shutil.copyfile("web/voice.js", out / "voice.js")
+shutil.copytree("web/audio", out / "audio", dirs_exist_ok=True)

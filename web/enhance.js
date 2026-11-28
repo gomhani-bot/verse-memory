@@ -2,7 +2,7 @@
 
 const catalogConfig = JSON.parse(document.querySelector("#verse-config").textContent);
 const originalSets = TMS.slice();
-const cacheKey = "vm-catalog:" + catalogConfig.remote;
+const cacheKey = "vm-catalog-v2:" + catalogConfig.remote;
 let currentCatalog = catalogConfig.catalog;
 
 const validEntry = entry => entry && typeof entry.ref === "string" && entry.ref.trim()
@@ -28,22 +28,30 @@ function applyCatalog(catalog) {
     }
 }
 
-const listView = viewList;
-viewList = function () {
+function dailyEntry() {
     const now = new Date();
     const day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / DAY);
-    const items = currentCatalog.daily;
-    if (!items.length) return listView();
-    const entry = items[((day % items.length) + items.length) % items.length];
+    const date = [now.getFullYear(), String(now.getMonth()+1).padStart(2,"0"), String(now.getDate()).padStart(2,"0")].join("-");
+    const scheduled = currentCatalog.daily.find(item => item.date === date);
+    const items = currentCatalog.daily.filter(item => !item.date);
+    return scheduled || items[((day % items.length) + items.length) % items.length];
+}
+
+const listView = viewList;
+viewList = function () {
+    const entry = dailyEntry();
+    if (!entry) return listView();
     const saved = S.verses.find(verse => verse.ref === entry.ref);
+    const dailyText = catalogConfig.dailyText[entry.ref];
     const action = saved
         ? (saved.text ? `data-study="${esc(saved.id)}"` : `data-edit="${esc(saved.id)}"`)
         : "data-daily-add";
     const todayCard = `<section class="card"><div class="meta">오늘의 말씀</div>
       <div class="ref">${esc(entry.ref)}</div>
       <div class="meta">${esc(entry.topic)}</div>
-      ${saved?.text ? `<p class="verse">${esc(saved.text)}</p>` : ""}
-      <button class="btn ghost full" ${action}>${saved?.text ? "암송" : "본문 입력"}</button></section>`;
+      ${saved?.text ? `<p class="verse">${esc(saved.text)}</p>` :
+        dailyText ? `<p class="verse">${esc(dailyText)}</p><p class="meta">1910년 한국어 성경 · eBible.org</p>` : ""}
+      <button class="btn ghost full" ${action}>${saved?.text || (!saved && dailyText) ? "암송" : "본문 입력"}</button></section>`;
     return listView().replace("</h1>", "</h1>" + todayCard);
 };
 
@@ -51,12 +59,22 @@ document.addEventListener("click", event => {
     if (!event.target.closest("[data-daily-add]")) return;
     const card = event.target.closest(".card");
     const ref = card.querySelector(".ref").textContent;
-    const entry = currentCatalog.daily.find(item => item.ref === ref);
-    if (!entry) return;
+    const entry = dailyEntry();
+    if (!entry || entry.ref !== ref) return;
     addPreset(entry.ref, entry.topic);
+    const verse = S.verses.find(verse => verse.ref === entry.ref);
+    const text = catalogConfig.dailyText[entry.ref];
+    if (text) {
+        verse.text = text;
+        S.cur = verse.id;
+        S.level = 1;
+        S.res = null;
+        S.tab = "study";
+    } else {
+        S.editId = verse.id;
+        S.tab = "add";
+    }
     save();
-    S.editId = S.verses.find(verse => verse.ref === entry.ref).id;
-    S.tab = "add";
     render();
 });
 
@@ -94,3 +112,11 @@ window.refreshVerseCatalog = async function (resumed = false) {
     }
 };
 refreshVerseCatalog();
+let renderedDay = new Date().toDateString();
+setInterval(() => {
+    const day = new Date().toDateString();
+    if (day === renderedDay) return;
+    renderedDay = day;
+    if (S.tab === "list") render();
+    refreshVerseCatalog();
+}, 30000);

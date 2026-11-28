@@ -44,3 +44,9 @@ button.h {
         --frame-bottom: 20px;
     }
 }
+
+.voice-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.voice-tools button { flex: 1 0 auto; }
+.voice-result { white-space: pre-wrap; overflow-wrap: anywhere; }
+.voice-result .ok { color: #235e37; }
+.voice-result .no { color: #a72622; }

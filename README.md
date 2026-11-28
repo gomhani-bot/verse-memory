@@ -44,3 +44,14 @@ APK는 개인 설치 테스트용입니다. 재빌드 시 GitHub Actions 캐시�
 - [네비게이토 바퀴 그림](https://www.navigators.org/resource/the-wheel-illustration/)
 - [대한성서공회 성경 콘텐츠 저작권 안내](https://bible.bskorea.or.kr/copyright_notice)
 - [eBible.org 한국어 1910년 번역 안내](https://ebible.org/kor/copyright.htm)
+
+## 1.1 음성 암송
+
+**본문 입력**과 **암송**에서 **본문 듣기**로 한국어 합성음을 재생하고, **말로 암송하기**로 기기의 음성 인식을 엽니다. 음성 인식은 기기에 설치된 서비스에 따라 인터넷이 필요할 수 있습니다. 앱은 인식 서비스가 넘긴 문장만 받아 채점합니다. 직접 쓰기와 일반 복습은 오프라인에서 동작합니다.
+
+음성 채점은 띄어쓰기와 문장부호를 제외한 글자를 비교합니다. 80점 이상은 통과입니다. 초록색은 일치한 글자, 빨간색은 틀리거나 더해진 글자입니다. 빠진 글자도 별도로 표시합니다.
+
+오늘의 말씀은 날짜별로 기본 목록을 순환합니다. `verses.json`의 `daily` 항목에 `"date": "2026-12-01"` 같은 날짜를 넣으면 해당 날짜에 먼저 표시됩니다. 기본 본문은 eBible.org가 공개 도메인으로 표시한 1910년 한국어 성경입니다. 이미 앱에 입력한 같은 장절의 문장이 있으면 그 문장을 먼저 표시합니다.
+
+- [eBible.org 번역본 이용 안내](https://ebible.org/kor/copyright.htm)
+- [공식 USFM 데이터](https://ebible.org/Scriptures/kor_usfm.zip)
