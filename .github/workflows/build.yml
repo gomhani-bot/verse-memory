@@ -2,6 +2,11 @@ name: 갤럭시 APK 빌드
 
 on:
   workflow_dispatch:
+    inputs:
+      release:
+        description: 배포용 APK 만들기
+        type: boolean
+        default: false
   push:
     paths-ignore:
       - 'verses.json'
@@ -18,6 +23,7 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     env:
+      VERSE_DEBUG_KEY: ${{ github.workspace }}/.signing/debug.keystore
       VERSE_BRANCH: ${{ github.event.repository.default_branch }}
     steps:
       - uses: actions/checkout@v4
@@ -29,14 +35,49 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: 이전 빌드의 설치용 서명 키 불러오기
+      - name: 테스트용 서명 키 불러오기
+        if: ${{ !inputs.release }}
         uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: verse-memory-debug-signing-v1
-      - run: gradle :app:assembleDebug
+          path: ${{ env.VERSE_DEBUG_KEY }}
+          key: verse-memory-debug-signing-v2
+      - name: 테스트용 서명 키 준비
+        if: ${{ !inputs.release }}
+        run: |
+          if [ ! -s "$VERSE_DEBUG_KEY" ]; then
+            mkdir -p "$(dirname "$VERSE_DEBUG_KEY")"
+            keytool -genkeypair -keystore "$VERSE_DEBUG_KEY" -storepass android -keypass android -alias androiddebugkey -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
+          fi
+      - name: 테스트용 APK 빌드
+        if: ${{ !inputs.release }}
+        run: gradle :app:assembleDebug
+      - name: 배포용 APK 빌드
+        if: ${{ inputs.release }}
+        env:
+          VERSE_RELEASE_KEY_BASE64: ${{ secrets.VERSE_RELEASE_KEY_BASE64 }}
+          VERSE_RELEASE_PASSWORD: ${{ secrets.VERSE_RELEASE_PASSWORD }}
+        run: |
+          if [ -z "$VERSE_RELEASE_KEY_BASE64" ] || [ -z "$VERSE_RELEASE_PASSWORD" ]; then
+            echo "::error::GitHub 저장소에 배포용 서명 키와 비밀번호를 등록하세요."
+            exit 1
+          fi
+          export VERSE_RELEASE_KEY="$RUNNER_TEMP/verse-release.p12"
+          trap 'rm -f "$VERSE_RELEASE_KEY"' EXIT
+          umask 077
+          printf '%s' "$VERSE_RELEASE_KEY_BASE64" | base64 --decode > "$VERSE_RELEASE_KEY"
+          unset VERSE_RELEASE_KEY_BASE64
+          gradle :app:assembleRelease
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify app/build/outputs/apk/release/app-release.apk
+          mv app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/verse-memory-release.apk
       - uses: actions/upload-artifact@v4
+        if: ${{ !inputs.release }}
         with:
           name: verse-memory-apk
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ inputs.release }}
+        with:
+          name: verse-memory-release
+          path: app/build/outputs/apk/release/verse-memory-release.apk
           if-no-files-found: error
