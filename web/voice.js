@@ -63,11 +63,34 @@ function gradeSpeech(reference, transcript) {
 }
 
 let pendingSpeech = null;
+const renderBeforeSpeech = render;
+render = function () {
+    if (pendingSpeech) {
+        pendingSpeech = null;
+        window.VerseVoice?.cancelListening();
+    }
+    renderBeforeSpeech();
+};
+window.showVerseSpeech = function (text) {
+    const request = pendingSpeech;
+    if (!request?.result.isConnected || request.finishing) return;
+    request.button.disabled = false;
+    request.result.textContent = text ? "듣는 중 · " + text : "듣는 중이에요. 구절을 말해 주세요.";
+};
+window.finishVerseSpeech = function () {
+    const request = pendingSpeech;
+    if (!request?.result.isConnected) return;
+    request.finishing = true;
+    request.button.disabled = true;
+    request.result.textContent = "음성을 채점하고 있어요.";
+};
 window.receiveVerseSpeech = function (transcript, error) {
     const request = pendingSpeech;
     pendingSpeech = null;
     if (!request || !request.result.isConnected) return;
-    const {result, reference} = request;
+    const {result, reference, button} = request;
+    button.disabled = false;
+    button.textContent = "말로 암송하기";
     if (error || !transcript) {
         result.textContent = error || "음성 입력을 다시 시도해 주세요.";
         return;
@@ -89,7 +112,13 @@ window.receiveVerseSpeech = function (transcript, error) {
 document.addEventListener("click", event => {
     const button = event.target.closest("button");
     if (!button || button.disabled || button.closest(".armor-reveal")) return;
-    playSound(button.matches("[data-edit]") || button.textContent.trim() === "본문 입력" ? 2 : 5);
+    if (pendingSpeech?.button === button) {
+        window.finishVerseSpeech();
+        VerseVoice.stopListening();
+        return;
+    }
+    if (pendingSpeech && button.matches("[data-read-verse]")) return;
+    if (!button.matches("[data-speak-verse]")) playSound(button.matches("[data-edit]") || button.textContent.trim() === "본문 입력" ? 2 : 5);
     if (!button.matches("[data-read-verse], [data-speak-verse]")) return;
     const reference = ($("#txt")?.value ?? S.verses.find(verse => verse.id === S.cur)?.text ?? "").trim();
     if (!normalChars(reference).length) {
@@ -110,7 +139,9 @@ document.addEventListener("click", event => {
     }
     if (pendingSpeech?.result.isConnected) return;
     const result = $("#voice-result");
-    result.textContent = "음성 인식 화면에서 구절을 말해 주세요.";
-    pendingSpeech = {reference, result};
+    result.textContent = "마이크를 준비하고 있어요.";
+    button.textContent = "듣기 끝내기";
+    button.disabled = true;
+    pendingSpeech = {reference, result, button, finishing: false};
     VerseVoice.listen();
 }, true);

@@ -1,7 +1,10 @@
 package kr.versememory.app;
 
 import android.app.Activity;
-import android.content.ActivityNotFoundException;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.speech.RecognitionListener;
+import android.speech.SpeechRecognizer;
 import android.content.Intent;
 import android.speech.RecognizerIntent;
 import android.speech.tts.TextToSpeech;
@@ -30,8 +33,9 @@ public class MainActivity extends Activity {
     private boolean hasResumed;
     private TextToSpeech tts;
     private boolean koreanVoiceReady;
-    private boolean recognizing;
-    private static final int SPEECH_REQUEST = 21;
+    private SpeechRecognizer recognizer;
+    private boolean waitingForMicrophone;
+    private static final int MICROPHONE_REQUEST = 21;
 
     @Override
     public void onCreate(Bundle state) {
@@ -109,19 +113,28 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void listen() {
             runOnUiThread(() -> {
-                if (recognizing || !PAGE.equals(webView.getUrl())) return;
-                tts.stop();
-                Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-                intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ko-KR");
-                intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
-                intent.putExtra(RecognizerIntent.EXTRA_PROMPT, "성경 구절을 말해 주세요");
-                try {
-                    startActivityForResult(intent, SPEECH_REQUEST);
-                    recognizing = true;
-                } catch (ActivityNotFoundException ex) {
-                    speechResult("", "이 기기에서 한국어 음성 인식 앱을 열 수 없어요.");
+                if (recognizer != null || waitingForMicrophone || !PAGE.equals(webView.getUrl())) return;
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    waitingForMicrophone = true;
+                    requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, MICROPHONE_REQUEST);
+                } else {
+                    startSpeech();
                 }
+            });
+        }
+
+        @JavascriptInterface
+        public void stopListening() {
+            runOnUiThread(() -> {
+                if (recognizer != null) recognizer.stopListening();
+            });
+        }
+
+        @JavascriptInterface
+        public void cancelListening() {
+            runOnUiThread(() -> {
+                waitingForMicrophone = false;
+                disposeSpeech();
             });
         }
 
@@ -137,17 +150,100 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != SPEECH_REQUEST) return;
-        recognizing = false;
-        if (resultCode != RESULT_OK || data == null) {
-            speechResult("", "음성 입력이 끝나지 않았어요.");
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(requestCode, permissions, results);
+        if (requestCode != MICROPHONE_REQUEST || !waitingForMicrophone) return;
+        waitingForMicrophone = false;
+        if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) {
+            startSpeech();
+        } else {
+            speechResult("", "말로 암송하려면 말씀 암송 앱의 마이크 권한을 허용해 주세요.");
+        }
+    }
+
+    private void startSpeech() {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            speechResult("", "이 기기에서 음성 인식 서비스를 사용할 수 없어요.");
             return;
         }
-        ArrayList<String> matches = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
-        String text = matches == null || matches.isEmpty() ? "" : matches.get(0);
-        speechResult(text, text.trim().isEmpty() ? "말한 내용을 인식하지 못했어요." : "");
+        if (tts != null) tts.stop();
+        SpeechRecognizer session = SpeechRecognizer.createSpeechRecognizer(this);
+        recognizer = session;
+        session.setRecognitionListener(new RecognitionListener() {
+            @Override public void onReadyForSpeech(Bundle parameters) { speechProgress(session, ""); }
+            @Override public void onBeginningOfSpeech() {}
+            @Override public void onRmsChanged(float level) {}
+            @Override public void onBufferReceived(byte[] buffer) {}
+            @Override public void onEndOfSpeech() {
+                if (recognizer == session) webView.evaluateJavascript("window.finishVerseSpeech?.()", null);
+            }
+            @Override public void onEvent(int type, Bundle parameters) {}
+
+            @Override public void onPartialResults(Bundle results) {
+                speechProgress(session, recognizedText(results));
+            }
+
+            @Override public void onResults(Bundle results) {
+                if (recognizer != session) return;
+                String text = recognizedText(results);
+                disposeSpeech();
+                speechResult(text, text.trim().isEmpty() ? "말한 내용을 인식하지 못했어요." : "");
+            }
+
+            @Override public void onError(int error) {
+                if (recognizer != session) return;
+                disposeSpeech();
+                String message;
+                switch (error) {
+                    case SpeechRecognizer.ERROR_NETWORK:
+                    case SpeechRecognizer.ERROR_NETWORK_TIMEOUT:
+                        message = "음성 인식 연결이 끊겼어요. 인터넷을 확인하고 다시 시도해 주세요.";
+                        break;
+                    case SpeechRecognizer.ERROR_NO_MATCH:
+                    case SpeechRecognizer.ERROR_SPEECH_TIMEOUT:
+                        message = "말한 내용을 인식하지 못했어요. 다시 말해 주세요.";
+                        break;
+                    case SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:
+                        message = "말씀 암송 앱의 마이크 권한을 확인해 주세요.";
+                        break;
+                    default:
+                        message = "음성 인식을 끝내지 못했어요. 다시 시도해 주세요.";
+                }
+                speechResult("", message);
+            }
+        });
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ko-KR");
+        intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        session.startListening(intent);
+    }
+
+    private static String recognizedText(Bundle results) {
+        ArrayList<String> matches = results == null ? null : results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+        return matches == null || matches.isEmpty() || matches.get(0) == null ? "" : matches.get(0);
+    }
+
+    private void speechProgress(SpeechRecognizer session, String text) {
+        if (recognizer == session) {
+            webView.evaluateJavascript("window.showVerseSpeech?.(" + JSONObject.quote(text) + ")", null);
+        }
+    }
+
+    private void disposeSpeech() {
+        SpeechRecognizer previous = recognizer;
+        recognizer = null;
+        if (previous != null) previous.destroy();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (recognizer != null) {
+            disposeSpeech();
+            speechResult("", "음성 입력이 중단됐어요. 다시 시도해 주세요.");
+        }
     }
 
     private void speechResult(String text, String message) {
@@ -157,6 +253,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        disposeSpeech();
         if (tts != null) tts.shutdown();
         super.onDestroy();
     }
