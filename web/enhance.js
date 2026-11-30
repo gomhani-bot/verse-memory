@@ -51,6 +51,7 @@ viewList = function () {
       <div class="meta">${esc(entry.topic)}</div>
       ${saved?.text ? `<p class="verse">${esc(saved.text)}</p>` :
         dailyText ? `<p class="verse">${esc(dailyText)}</p><p class="meta">1910년 한국어 성경 · eBible.org</p>` : ""}
+      ${saved?.text || dailyText ? `<button class="btn ghost full" data-read-verse data-read-daily>본문 듣기</button>` : ""}
       <button class="btn ghost full" ${action}>${saved?.text || (!saved && dailyText) ? "암송" : "본문 입력"}</button></section>`;
     return listView().replace("</h1>", "</h1>" + todayCard);
 };

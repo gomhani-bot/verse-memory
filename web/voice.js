@@ -120,7 +120,12 @@ document.addEventListener("click", event => {
     if (pendingSpeech && button.matches("[data-read-verse]")) return;
     if (!button.matches("[data-speak-verse]")) playSound(button.matches("[data-edit]") || button.textContent.trim() === "본문 입력" ? 2 : 5);
     if (!button.matches("[data-read-verse], [data-speak-verse]")) return;
-    const reference = ($("#txt")?.value ?? S.verses.find(verse => verse.id === S.cur)?.text ?? "").trim();
+    const verse = S.verses.find(item => item.id === S.cur);
+    const daily = button.hasAttribute("data-read-daily") ? dailyEntry() : null;
+    const ref = daily?.ref ?? $("#ref")?.value.trim() ?? verse?.ref;
+    const reference = (daily
+        ? (S.verses.find(item => item.ref === ref)?.text || catalogConfig.dailyText[ref] || "")
+        : ($("#txt")?.value ?? verse?.text ?? "")).trim();
     if (!normalChars(reference).length) {
         toast("먼저 본문을 입력해 주세요.");
         return;
@@ -130,7 +135,10 @@ document.addEventListener("click", event => {
         return;
     }
     if (button.matches("[data-read-verse]")) {
-        VerseVoice.read(reference);
+        const normalizeText = text => text?.normalize("NFC").replace(/\s+/g, " ").trim();
+        const filename = normalizeText(catalogConfig.dailyText[ref]) === normalizeText(reference)
+            ? catalogConfig.narration[ref] || "" : "";
+        VerseVoice.read(reference, filename);
         return;
     }
     if (normalChars(reference).length > 2000) {

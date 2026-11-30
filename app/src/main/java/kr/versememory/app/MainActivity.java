@@ -3,6 +3,8 @@ package kr.versememory.app;
 import android.app.Activity;
 import android.Manifest;
 import android.content.pm.PackageManager;
+import android.content.res.AssetFileDescriptor;
+import android.media.MediaPlayer;
 import android.speech.RecognitionListener;
 import android.speech.SpeechRecognizer;
 import android.content.Intent;
@@ -34,6 +36,7 @@ public class MainActivity extends Activity {
     private TextToSpeech tts;
     private boolean koreanVoiceReady;
     private SpeechRecognizer recognizer;
+    private MediaPlayer narrationPlayer;
     private boolean waitingForMicrophone;
     private static final int MICROPHONE_REQUEST = 21;
 
@@ -139,14 +142,53 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void read(String text) {
+        public void read(String text, String filename) {
             runOnUiThread(() -> {
                 if (!PAGE.equals(webView.getUrl()) || text == null || text.isEmpty()) return;
-                if (!koreanVoiceReady || tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "verse") == TextToSpeech.ERROR) {
-                    webView.evaluateJavascript("toast('한국어 음성 읽기를 사용할 수 없어요.')", null);
-                }
+                stopNarration();
+                if (tts != null) tts.stop();
+                if (!playNarration(filename, text)) speakText(text);
             });
         }
+    }
+
+    private boolean playNarration(String filename, String fallbackText) {
+        if (filename == null || !filename.matches("[a-z0-9_-]+[.]mp3")) return false;
+        try (AssetFileDescriptor asset = getAssets().openFd("narration/" + filename)) {
+            MediaPlayer player = new MediaPlayer();
+            narrationPlayer = player;
+            player.setDataSource(asset.getFileDescriptor(), asset.getStartOffset(), asset.getLength());
+            player.setOnPreparedListener(ready -> {
+                if (narrationPlayer == ready) ready.start();
+            });
+            player.setOnCompletionListener(done -> {
+                if (narrationPlayer == done) stopNarration();
+            });
+            player.setOnErrorListener((failed, what, extra) -> {
+                if (narrationPlayer == failed) {
+                    stopNarration();
+                    speakText(fallbackText);
+                }
+                return true;
+            });
+            player.prepareAsync();
+            return true;
+        } catch (IOException | IllegalArgumentException | IllegalStateException ex) {
+            stopNarration();
+            return false;
+        }
+    }
+
+    private void speakText(String text) {
+        if (!koreanVoiceReady || tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "verse") == TextToSpeech.ERROR) {
+            webView.evaluateJavascript("toast('한국어 음성 읽기를 사용할 수 없어요.')", null);
+        }
+    }
+
+    private void stopNarration() {
+        MediaPlayer previous = narrationPlayer;
+        narrationPlayer = null;
+        if (previous != null) previous.release();
     }
 
     @Override
@@ -162,6 +204,7 @@ public class MainActivity extends Activity {
     }
 
     private void startSpeech() {
+        stopNarration();
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             speechResult("", "이 기기에서 음성 인식 서비스를 사용할 수 없어요.");
             return;
@@ -240,6 +283,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onStop() {
         super.onStop();
+        stopNarration();
+        if (tts != null) tts.stop();
         if (recognizer != null) {
             disposeSpeech();
             speechResult("", "음성 입력이 중단됐어요. 다시 시도해 주세요.");
